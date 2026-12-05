@@ -33,6 +33,20 @@ Every site is a **candidate**, not an eligible, approved or buildable site. Ever
 **Demo video:** uploaded with our submission on the event hub (claudesocal.com/uci-impact-lab)
 **Live demo:** https://legendofnath.github.io/oc-surplus-screener/
 
+## Since the hackathon (December 2026)
+
+The page was redesigned and given the features a nonprofit needs to act on a shortlist. The data and the default scores are unchanged.
+
+- **Your priorities.** Sliders re-weight the six factors and re-rank every site live. The defaults (25, 20, 15, 15, 15, 10) are still our ASSUMPTION; "Reset to defaults" restores them. Each factor keeps the share it earned, so a site's checks never change, only how much each one counts.
+- **Shortlist.** Save sites from the detail panel, view only the shortlist, and download it as a CSV that records the weights used. The shortlist is kept in your own browser only.
+- **Why this score.** Each site gets a plain-language reason built only from its checks, plus a swatch bar showing how each factor contributed.
+- **See the lot.** Each site shows a scaled plan drawing of its parcel (north arrow, scale bar, approximate width and depth), its outline on the map, an aerial view, and links to Google Maps and Street View. Outlines come from SCAG's 2024 parcel data, matched by APN (186 sites) or by the notice's location (42 sites, which may show a neighbouring parcel). 7 sites matched no parcel.
+- **What's there now.** SCAG's 2024 existing land use survey: 116 sites were still vacant in 2024. For 38 sites the notice said "vacant" but the 2024 survey records another use, so they may have been built on since; these are flagged. This is not an ownership or sale record.
+- **Homes allowed.** For the 77 sites where SCAG lists a general plan maximum density, the page estimates homes allowed as acres times maximum dwelling units per acre. It is a gross estimate before roads, setbacks and parking, and before any density bonus. Several notices repeat the same large parcel, so the estimates must not be added up.
+- **Filters.** "Vacant in 2024" filter and a "most homes allowed" sort.
+- **Clearer limits.** The prototype notice, the check date (7 November 2026), the scoring method and "where it falls short" are on the page.
+- **Design and access.** New layout (list and filters beside a muted basemap, details in a side panel), keyboard navigation, a phone layout with a bottom sheet, and reduced-motion support.
+
 ## How Claude is used
 
 - **Building:** Claude pulled the notices from the state open-data portal, queried the public map services for each of the 235 sites, wrote the scoring, and built the data files and page. Three teammates with no coding experience each worked through their own Claude.
@@ -73,6 +87,16 @@ The page reads `data/scored_sites.json`. It does not call any government server 
 
 Every number we made up is labelled ASSUMPTION here and in the tool.
 
+### Added sources (December 2026)
+
+| Item | Source | Date checked |
+|---|---|---|
+| Parcel outline and 2024 existing land use | SCAG Existinglanduse_poly_OR, https://maps.scag.ca.gov/scaggis/rest/services/LDX/Existinglanduse_poly_OR/MapServer/0 | 2026-12-05 |
+| General plan designation and density (DEN_MIN, DEN_MAX: dwelling units per acre) | SCAG GeneralPlan_poly_OR, https://maps.scag.ca.gov/scaggis/rest/services/LDX/GeneralPlan_poly_OR/MapServer/0; field definitions in the service description | 2026-12-05 |
+| Land use code labels | SCAG land use classification table | 2026-12-05 |
+| Aerial imagery | Esri World Imagery basemap | 2026-12-05 |
+| SCAG slope field | Shown as published; SCAG does not document its units | 2026-12-05 |
+
 ## What is real and what is mocked
 
 | Part | Status |
@@ -81,6 +105,8 @@ Every number we made up is labelled ASSUMPTION here and in the tool.
 | Zoning, housing-element, flood, fire and transit checks | Real queries to public map services, run once on 2026-11-07 |
 | Scores and weights | Working, but the weights are assumptions |
 | Map and table page | Working |
+| Lot drawing, aerial view, 2024 land use and homes-allowed estimate (data/parcels.json) | Working; SCAG data retrieved 2026-12-05, not a survey or title record |
+| Adjustable weights, shortlist and CSV export | Working (shortlist stored in the viewer's browser only) |
 | Live government lookups when the page opens | Not built; results are saved in the data file |
 | Current ownership or availability | Not checked. Not available in the data |
 | Newport Beach lot dataset (`Newport_Beach_lots_master.xlsx`, 29,355 lots with general plan, zoning, lot size and census-block data; no owner names) | Real public data added by a teammate to widen our scope. Not yet scored or shown in the app |
