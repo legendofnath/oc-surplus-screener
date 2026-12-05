@@ -132,6 +132,18 @@
   .primary { border: 0; background: var(--olive); color: var(--plaster); border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
   .primary[aria-pressed=true] { background: var(--graphite); }
 
+  .maptoggle { position: absolute; top: 14px; left: 56px; z-index: 450; }
+  .maptoggle .seg { background: rgba(251,250,248,.95); }
+  .flag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; margin: 4px 4px 0 0; }
+  .flag.ok { background: #e4e8dc; color: #3b4731; }
+  .flag.warn { background: #f3e6cf; color: #6e5320; }
+  .flag.info { background: #e3e6ea; color: #3f4a55; }
+  .lot { margin: 6px 0 4px; background: #f6f4ef; border-radius: var(--radius-s); }
+  .lot svg { display: block; width: 100%; height: auto; }
+  .lot figcaption { font-size: 12.5px; color: var(--pebble); padding: 0 10px 8px; }
+  .homes { display: flex; align-items: baseline; gap: 8px; margin: 4px 0; }
+  .homes b { font: 500 30px/1 var(--display); }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--pebble); }
   .maplegend { position: absolute; left: 14px; bottom: 14px; z-index: 400; background: rgba(251,250,248,.92); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; display: flex; gap: 14px; }
   .maplegend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
 
@@ -185,6 +197,7 @@
           <button type="button" id="vAll" aria-pressed="true">All sites</button>
           <button type="button" id="vSaved" aria-pressed="false">Shortlist</button>
         </div>
+        <label class="check"><input type="checkbox" id="fVac"> Vacant in 2024</label>
         <label class="min" for="fMin">Score at least <input type="range" id="fMin" min="0" max="100" value="0" style="width:90px"> <b id="fMinVal">0</b></label>
       </div>
       <details class="prio" id="prio">
@@ -205,6 +218,10 @@
 
   <section class="stage" aria-label="Map">
     <div id="map" role="application" aria-label="Map of candidate sites"></div>
+    <div class="maptoggle"><div class="seg" role="group" aria-label="Base map">
+      <button type="button" id="bMap" aria-pressed="true">Map</button>
+      <button type="button" id="bAir" aria-pressed="false">Aerial</button>
+    </div></div>
     <div class="maplegend" aria-hidden="true">
       <span><i style="background:var(--olive)"></i>70 and up</span>
       <span><i style="background:var(--brass)"></i>50 to 69</span>
@@ -239,12 +256,14 @@
       <li>Notices are self-reported by cities; HCD does not verify them.</li>
       <li>Zoning is SCAG's regional category, not the city's legal zoning.</li>
       <li>The fire layer is an older vintage. Slope, contamination and utilities are not checked.</li>
-      <li>Ownership and availability today are unknown.</li>
+      <li>Who owns the land today is unknown. SCAG's 2024 land use survey shows what was on the lot in 2024, which flags some sites that may no longer be vacant, but it is not a title or sale record.</li>
+      <li>Homes allowed is a gross estimate (acres times the general plan's maximum density); real designs fit fewer after roads, setbacks and parking, or more with a density bonus.</li>
+      <li>42 lot outlines were matched by the notice's location rather than its APN and may show a neighbouring parcel.</li>
     </ul>
   </div>
 </section>
 
-<footer>Data: HCD Surplus Land Act notices (data.ca.gov), SCAG zoning and housing-element sites, FEMA National Flood Hazard Layer, CAL FIRE hazard severity zones, Caltrans high-quality transit areas. Checks run once on 7 November 2026 and saved in data/scored_sites.json. Built at the Claude Impact Lab: UCI × SoCal Affordable Housing. Not legal, financial or lending advice.</footer>
+<footer>Data: HCD Surplus Land Act notices (data.ca.gov), SCAG zoning and housing-element sites, FEMA National Flood Hazard Layer, CAL FIRE hazard severity zones, Caltrans high-quality transit areas. Checks run once on 7 November 2026 and saved in data/scored_sites.json. Lot outlines, 2024 land use and general plan density from SCAG, retrieved 5 December 2026 (data/parcels.json). Aerial imagery from Esri. Built at the Claude Impact Lab: UCI × SoCal Affordable Housing. Not legal, financial or lending advice.</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -264,7 +283,22 @@
     checks: { zoning_scag: "sample", housing_element_site: null, flood_zone: null, fire_zone: null, in_hqta: null },
     score: { total: 50, zoning: 10, size: 20, existing_use: 15, hazards: 0, transit: 0, recency: 5 }, data_gaps: ["all checks"], sources: {} }];
 
-  var data = [], view = [], markers = {}, selected = null, addrCount = {};
+  var data = [], view = [], markers = {}, selected = null, addrCount = {}, outline = null, parcelInfo = null;
+  // SCAG land use codes (SCAG land use classification table)
+  var LU = { "1100":"Residential","1110":"Single-family homes","1111":"Single-family homes, high density","1112":"Single-family homes, medium density","1113":"Single-family homes, low density",
+    "1120":"Multi-family housing","1121":"Mixed multi-family housing","1122":"Duplexes, triplexes and townhouses","1123":"Low-rise apartments and condos","1124":"Medium-rise apartments and condos","1125":"High-rise apartments and condos",
+    "1130":"Mobile homes","1140":"Mixed residential","1150":"Rural residential","1200":"Commercial and services","1210":"Offices","1220":"Retail and commercial services","1221":"Regional shopping center","1222":"Retail center","1223":"Retail strip",
+    "1230":"Other commercial","1233":"Hotels and motels","1240":"Public facilities","1241":"Government offices","1242":"Police or sheriff station","1243":"Fire station","1244":"Major medical facility","1245":"Religious facility","1246":"Other public facility","1247":"Public parking",
+    "1250":"Special use facility","1260":"Schools","1265":"College or university","1300":"Industrial","1310":"Light industrial","1320":"Heavy industrial","1340":"Wholesale and warehousing","1400":"Transportation and utilities",
+    "1500":"Mixed commercial and industrial","1600":"Mixed residential and commercial","1610":"Residential-led mixed use","1620":"Commercial-led mixed use","1700":"Under construction","1800":"Open space and recreation","1810":"Golf course","1820":"Local park","1830":"Regional park","1880":"Other open space",
+    "1900":"Urban vacant","2000":"Agriculture","2700":"Horse ranch","3000":"Vacant","3100":"Vacant","3200":"Abandoned orchard","3300":"Vacant with limited improvements","8888":"Undevelopable or protected","9999":"Unknown" };
+  var VACANT = { "1900":1, "3000":1, "3100":1, "3200":1, "3300":1 };
+  function luLabel(c) { return c ? (LU[c] || "SCAG code " + c) : "unknown"; }
+  function pc(o) { return o.parcel || null; }
+  function vacant24(o) { var p = pc(o); return p && p.lu24 ? !!VACANT[p.lu24] : null; }
+  function noticeSaysVacant(o) { return /vacant/i.test(o.existing_use || ""); }
+  // Homes the general plan's maximum density allows: acres x maximum dwelling units per acre (SCAG DEN_MAX). Gross, before roads and setbacks.
+  function homes(o) { var p = pc(o); if (!p || !(p.den_max > 0)) return null; var ac = o.acres != null ? o.acres : p.parcel_acres; return ac ? Math.floor(ac * p.den_max) : null; }
   var weights = {}, saved = {}, mode = "all", sortBy = "score";
 
   // Storage is a per-viewer convenience only; the page works without it.
@@ -334,6 +368,7 @@
     var city = $("fCity").value, min = +$("fMin").value, q = $("fText").value.toLowerCase().trim();
     return data.filter(function (o) {
       if (mode === "saved" && !saved[o.id]) return false;
+      if ($("fVac").checked && vacant24(o) !== true) return false;
       if (city && o.city !== city) return false;
       if (total(o) < min) return false;
       if (q) { var hay = [o.address, o.apn, o.city, o.existing_use, o.checks && o.checks.zoning_scag, o.agency, o.id].join(" ").toLowerCase(); if (hay.indexOf(q) < 0) return false; }
@@ -346,6 +381,7 @@
       score: function (o) { return -total(o); },
       acres: function (o) { return o.acres == null ? Infinity : -o.acres; },
       recent: function (o) { return -(Date.parse(o.notice_issued) || 0); },
+      homes: function (o) { var h = homes(o); return h == null ? Infinity : -h; },
       city: function (o) { return (o.city || "~") + name(o); }
     }[sortBy];
     return list.slice().sort(function (a, b) { var x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
@@ -356,7 +392,7 @@
     $("tShown").textContent = view.length;
     $("tSaved").textContent = Object.keys(saved).length;
     $("listCount").innerHTML = view.length + " of " + data.length + ' · sort <select id="sortSel" aria-label="Sort by">' +
-      [["score", "by score"], ["acres", "by size"], ["recent", "newest notice"], ["city", "by city"]].map(function (x) {
+      [["score", "by score"], ["homes", "most homes allowed"], ["acres", "by size"], ["recent", "newest notice"], ["city", "by city"]].map(function (x) {
         return '<option value="' + x[0] + '"' + (x[0] === sortBy ? " selected" : "") + ">" + x[1] + "</option>";
       }).join("") + "</select>";
     $("sortSel").onchange = function () { sortBy = this.value; render(); };
@@ -373,6 +409,7 @@
           '<span class="score">' + t + "<small>of 100</small></span>" +
           '<span class="meta">' + esc(o.city || "City unknown") + " · " + (o.acres == null ? "size unknown" : round1(o.acres) + " ac") + " · " + esc(o.existing_use || "use not listed") +
           (n > 1 ? " · " + n + " parcels share this address" : "") + "</span>" +
+          '<span class="meta">' + rowFlags(o) + "</span>" +
           swatches(o) + "</li>";
       }).join("");
     }
@@ -388,11 +425,60 @@
     });
   }
 
+  function rowFlags(o) {
+    var v = vacant24(o), h = homes(o), out = "";
+    if (v === true) out += '<span class="flag ok">Vacant in 2024</span>';
+    else if (v === false && noticeSaysVacant(o)) out += '<span class="flag warn">Not vacant in 2024</span>';
+    if (h != null) out += '<span class="flag info">Up to ' + h + " homes</span>";
+    return out;
+  }
+
+  // Scaled plan drawing of the lot from its SCAG parcel outline: north up, scale bar, dimensions.
+  function lotDrawing(o) {
+    var p = pc(o); if (!p || !p.rings || !p.rings.length) return "";
+    var lat0 = p.rings[0][0][1], kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    var minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    var rings = p.rings.map(function (r) { return r.map(function (q) { var x = q[0] * kx, y = q[1] * ky; minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); return [x, y]; }); });
+    var w = maxx - minx, h = maxy - miny; if (!(w > 0 && h > 0)) return "";
+    var W = 360, H = 220, pad = 34, sc = Math.min((W - 2 * pad) / w, (H - 2 * pad - 10) / h);
+    var ox = (W - w * sc) / 2, oy = (H - 10 - h * sc) / 2;
+    var path = rings.map(function (r) { return "M" + r.map(function (q) { return ((q[0] - minx) * sc + ox).toFixed(1) + "," + ((maxy - q[1]) * sc + oy).toFixed(1); }).join("L") + "Z"; }).join("");
+    var steps = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000], bar = steps[0];
+    steps.forEach(function (s) { if (s * sc <= (W - 2 * pad) / 3) bar = s; });
+    var bx = pad, by = H - 14, bl = bar * sc;
+    var ft = function (m) { return Math.round(m * 3.28084); };
+    return '<figure class="lot"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Plan drawing of the lot outline, about ' + ft(w) + " by " + ft(h) + ' feet across">' +
+      '<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#a98a4b" stroke-width="1.2" opacity=".55"/></pattern></defs>' +
+      '<rect x="' + ox.toFixed(1) + '" y="' + oy.toFixed(1) + '" width="' + (w * sc).toFixed(1) + '" height="' + (h * sc).toFixed(1) + '" fill="none" stroke="#c9c4b8" stroke-dasharray="3 3"/>' +
+      '<path d="' + path + '" fill="url(#hatch)" stroke="#26282a" stroke-width="1.6" fill-rule="evenodd"/>' +
+      '<text x="' + (ox + w * sc / 2).toFixed(1) + '" y="' + (oy - 8).toFixed(1) + '" text-anchor="middle" font-size="11" fill="#8c8a84">about ' + ft(w) + " ft</text>" +
+      '<text transform="translate(' + (ox + w * sc + 14).toFixed(1) + "," + (oy + h * sc / 2).toFixed(1) + ') rotate(90)" text-anchor="middle" font-size="11" fill="#8c8a84">about ' + ft(h) + " ft</text>" +
+      '<g transform="translate(' + (W - 22) + ',26)"><path d="M0,-14 L6,6 L0,2 L-6,6 Z" fill="#26282a"/><text y="18" text-anchor="middle" font-size="10" fill="#26282a">N</text></g>' +
+      '<line x1="' + bx + '" y1="' + by + '" x2="' + (bx + bl).toFixed(1) + '" y2="' + by + '" stroke="#26282a" stroke-width="2"/>' +
+      '<line x1="' + bx + '" y1="' + (by - 4) + '" x2="' + bx + '" y2="' + (by + 4) + '" stroke="#26282a"/><line x1="' + (bx + bl).toFixed(1) + '" y1="' + (by - 4) + '" x2="' + (bx + bl).toFixed(1) + '" y2="' + (by + 4) + '" stroke="#26282a"/>' +
+      '<text x="' + (bx + bl + 6).toFixed(1) + '" y="' + (by + 4) + '" font-size="10.5" fill="#26282a">' + bar + " m (" + ft(bar) + " ft)</text>" +
+      "</svg><figcaption>Lot outline from SCAG 2024 parcel data" + (p.parcel_acres != null ? ", " + p.parcel_acres + " acres" : "") +
+      (p.match === "point" ? ". Matched by the notice's location, not its APN, so this may be a neighbouring parcel." : ", matched by APN.") + " Not a survey.</figcaption></figure>";
+  }
+
   function src(o, key) {
     var s = linkOf(o.sources && o.sources[key]);
     return (s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener">source</a>' : ' <span class="note">(no source)</span>') + (s.note ? '<div class="note">' + esc(s.note) + "</div>" : "");
   }
   function tri(v, yes, no) { return v === true ? yes : (v === false ? no : "unknown"); }
+
+  function lotSection(o) {
+    var p = pc(o); if (!p) return "<h4>The lot</h4><p class=\"note\">No SCAG parcel matched this notice, so the lot outline, 2024 land use and general plan density are unknown.</p>";
+    var v = vacant24(o), h = homes(o), s = parcelInfo && parcelInfo.sources || {};
+    var status = v === true ? '<span class="flag ok">Vacant in SCAG\'s 2024 land use survey</span>' :
+      (v === false ? '<span class="flag ' + (noticeSaysVacant(o) ? "warn" : "info") + '">2024 land use: ' + esc(luLabel(p.lu24)) + "</span>" + (noticeSaysVacant(o) ? '<div class="note">The notice called this site vacant, but SCAG\'s 2024 survey records another use. It may have been built on or put to use since. Check before calling.</div>' : "") : '<span class="flag info">2024 land use unknown</span>');
+    var dens = p.den_max > 0 ? '<div class="homes"><b>' + (h == null ? "unknown" : "up to " + h) + "</b><span>homes allowed by the general plan</span></div>" +
+      '<div class="note">' + esc(p.gp_city || "General plan") + ": " + (p.den_min > 0 ? p.den_min + " to " : "up to ") + p.den_max + " homes per acre (SCAG DEN_MAX), times " + (o.acres != null ? o.acres : p.parcel_acres) + " acres. A gross estimate before roads, setbacks and parking, and before any state density bonus. Confirm with the city.</div>"
+      : '<div class="note">General plan: ' + esc(p.gp_city || "unknown") + ". SCAG lists no residential density for this designation, so homes allowed under the current plan are unknown or none without a plan change.</div>";
+    return "<h4>The lot</h4>" + lotDrawing(o) + '<div style="margin:8px 0">' + status + "</div>" + dens +
+      (p.slope ? '<div class="note" style="margin-top:6px">SCAG slope class ' + esc(p.slope) + " (SCAG does not publish the units for this field).</div>" : "") +
+      (s.existing_land_use ? '<div class="note" style="margin-top:6px"><a href="' + esc(s.existing_land_use) + '" target="_blank" rel="noopener">SCAG 2024 land use</a> · <a href="' + esc(s.general_plan) + '" target="_blank" rel="noopener">SCAG general plan</a>, retrieved ' + esc(parcelInfo.retrieved) + "</div>" : "");
+  }
 
   function detail(o) {
     var c = o.checks || {}, p = parts(o), gaps = o.data_gaps || [], n = addrCount[addrKey(o)] || 0;
@@ -409,6 +495,7 @@
         return "<div><span><i class=\"f-" + f.k + "\"></i>" + f.label + "</span><b>" + round1(p[f.k]) + " / " + round1(weights[f.k] / FACTORS.reduce(function (a, g) { return a + weights[g.k]; }, 0) * 100 || 0) + "</b></div>";
       }).join("") + "</div>" +
       '<p class="why">' + esc(why(o)) + "</p>" +
+      lotSection(o) +
       "<h4>The site</h4><dl class=\"checks\">" +
       "<dt>Size</dt><dd>" + (o.acres == null ? "unknown" : esc(o.acres) + " acres") + "</dd>" +
       "<dt>Existing use</dt><dd>" + esc(o.existing_use || "not listed") + "</dd>" +
@@ -425,7 +512,9 @@
       "<dt>Missing</dt><dd>" + (gaps.length ? esc(gaps.join(", ")) : "nothing") + "</dd>" +
       "</dl></div>" +
       '<div class="actions"><button type="button" class="primary" id="dSave" aria-pressed="' + (saved[o.id] ? "true" : "false") + '">' + (saved[o.id] ? "Saved to shortlist" : "Save to shortlist") + "</button>" +
-      (maps ? '<a class="ghost" href="' + maps + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Open in Google Maps</a>' : "") + "</div>";
+      (maps ? '<a class="ghost" href="' + maps + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Google Maps</a>' +
+        '<a class="ghost" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + o.lat + "," + o.lon + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Street View</a>' : "") +
+      '<button type="button" class="ghost" id="dAir">See it from above</button></div>';
   }
 
   function select(id, zoom) {
@@ -436,17 +525,27 @@
     $("dSave").onclick = function () { if (saved[id]) delete saved[id]; else saved[id] = 1; store("oc-saved", saved); render(); select(id, false); };
     [].forEach.call(document.querySelectorAll('.site[aria-current="true"]'), function (r) { r.removeAttribute("aria-current"); });
     var r = document.querySelector('.site[data-id="' + id + '"]'); if (r) { r.setAttribute("aria-current", "true"); r.scrollIntoView({ block: "nearest" }); }
-    if (zoom && typeof o.lat === "number") map.flyTo([o.lat, o.lon], Math.max(map.getZoom(), 16), { duration: 0.6 });
+    $("dAir").onclick = function () { setBase("air"); showLot(o, true); };
+    showLot(o, zoom);
   }
-  function closeDrawer() { $("drawer").classList.remove("open"); selected = null; [].forEach.call(document.querySelectorAll('.site[aria-current="true"]'), function (r) { r.removeAttribute("aria-current"); }); }
+  function showLot(o, zoom) {
+    if (outline) { map.removeLayer(outline); outline = null; }
+    var p = pc(o);
+    if (p && p.rings) {
+      outline = L.polygon(p.rings.map(function (r) { return r.map(function (q) { return [q[1], q[0]]; }); }), { color: "#a98a4b", weight: 3, fillColor: "#a98a4b", fillOpacity: 0.18, interactive: false }).addTo(map);
+      if (zoom) map.flyToBounds(outline.getBounds(), { padding: [60, 60], maxZoom: 19, duration: 0.6 });
+    } else if (zoom && typeof o.lat === "number") map.flyTo([o.lat, o.lon], Math.max(map.getZoom(), 17), { duration: 0.6 });
+  }
+  function closeDrawer() {
+    if (outline) { map.removeLayer(outline); outline = null; } $("drawer").classList.remove("open"); selected = null; [].forEach.call(document.querySelectorAll('.site[aria-current="true"]'), function (r) { r.removeAttribute("aria-current"); }); }
 
   function exportCsv() {
-    var head = ["rank", "id", "score", "address", "apn", "city", "acres", "existing_use", "zoning_scag", "flood_zone", "fire_zone", "in_transit_area", "notice_issued", "agency", "on_shortlist", "weights_used", "status_note"];
+    var head = ["rank", "id", "score", "address", "apn", "city", "acres", "existing_use", "zoning_scag", "flood_zone", "fire_zone", "in_transit_area", "notice_issued", "agency", "land_use_2024", "homes_allowed_estimate", "on_shortlist", "weights_used", "status_note"];
     var w = FACTORS.map(function (f) { return f.k + "=" + weights[f.k]; }).join(" ");
     function cell(v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     var lines = [head.join(",")].concat(view.map(function (o, i) {
       var c = o.checks || {};
-      return [i + 1, o.id, total(o), o.address, o.apn, o.city, o.acres, o.existing_use, c.zoning_scag, c.flood_zone, c.fire_zone, c.in_hqta, o.notice_issued, o.agency, saved[o.id] ? "yes" : "no", w, "Historical notice - verify current status and ownership"].map(cell).join(",");
+      return [i + 1, o.id, total(o), o.address, o.apn, o.city, o.acres, o.existing_use, c.zoning_scag, c.flood_zone, c.fire_zone, c.in_hqta, o.notice_issued, o.agency, pc(o) ? luLabel(pc(o).lu24) : "unknown", homes(o), saved[o.id] ? "yes" : "no", w, "Historical notice - verify current status and ownership"].map(cell).join(",");
     }));
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
@@ -456,10 +555,19 @@
 
   var map = L.map("map", { zoomControl: false }).setView([33.72, -117.85], 10);
   L.control.zoom({ position: "topleft" }).addTo(map);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19, subdomains: "abcd",
+  var baseMap = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    maxZoom: 20, subdomains: "abcd",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
   }).addTo(map);
+  var baseAir = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 20, maxNativeZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+  });
+  function setBase(which) {
+    var air = which === "air";
+    if (air && !map.hasLayer(baseAir)) { map.removeLayer(baseMap); baseAir.addTo(map); }
+    if (!air && !map.hasLayer(baseMap)) { map.removeLayer(baseAir); baseMap.addTo(map); }
+    $("bAir").setAttribute("aria-pressed", air ? "true" : "false"); $("bMap").setAttribute("aria-pressed", air ? "false" : "true");
+  }
   var layer = L.layerGroup().addTo(map);
 
   function init(rows, isSample) {
@@ -479,6 +587,9 @@
     $("vAll").onclick = function () { mode = "all"; this.setAttribute("aria-pressed", "true"); $("vSaved").setAttribute("aria-pressed", "false"); render(); };
     $("vSaved").onclick = function () { mode = "saved"; this.setAttribute("aria-pressed", "true"); $("vAll").setAttribute("aria-pressed", "false"); render(); };
     $("csvBtn").onclick = exportCsv;
+    $("fVac").onchange = render;
+    $("bMap").onclick = function () { setBase("map"); };
+    $("bAir").onclick = function () { setBase("air"); };
     $("list").onclick = function (e) { var li = e.target.closest(".site"); if (li) select(li.dataset.id, true); };
     $("list").onkeydown = function (e) { var li = e.target.closest(".site"); if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(li.dataset.id, true); } };
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
@@ -488,8 +599,17 @@
   }
 
   function get(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  var RAWP = RAW.replace("scored_sites.json", "parcels.json");
+  var parcels = get("data/parcels.json").catch(function () { return get(RAWP); }).catch(function () { return null; });
   get("data/scored_sites.json").catch(function () { return get(RAW); })
-    .then(function (rows) { if (!Array.isArray(rows) || !rows.length) throw new Error("empty"); init(rows, false); })
+    .then(function (rows) {
+      if (!Array.isArray(rows) || !rows.length) throw new Error("empty");
+      return parcels.then(function (pj) {
+        parcelInfo = pj;
+        if (pj && pj.sites) rows.forEach(function (o) { o.parcel = pj.sites[o.id] || null; });
+        init(rows, false);
+      });
+    })
     .catch(function () { init(SAMPLE, true); });
 })();
 </script>
