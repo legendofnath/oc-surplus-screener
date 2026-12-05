@@ -33,6 +33,17 @@ Every site is a **candidate**, not an eligible, approved or buildable site. Ever
 **Demo video:** uploaded with our submission on the event hub (claudesocal.com/uci-impact-lab)
 **Live demo:** https://legendofnath.github.io/oc-surplus-screener/
 
+## Since the hackathon (December 2026)
+
+The page was redesigned and given the features a nonprofit needs to act on a shortlist. The data and the default scores are unchanged.
+
+- **Your priorities.** Sliders re-weight the six factors and re-rank every site live. The defaults (25, 20, 15, 15, 15, 10) are still our ASSUMPTION; "Reset to defaults" restores them. Each factor keeps the share it earned, so a site's checks never change, only how much each one counts.
+- **Shortlist.** Save sites from the detail panel, view only the shortlist, and download it as a CSV that records the weights used. The shortlist is kept in your own browser only.
+- **Why this score.** Each site gets a plain-language reason built only from its checks, plus a swatch bar showing how each factor contributed.
+- **Site visit link.** "Open in Google Maps" for each site's coordinates.
+- **Clearer limits.** The prototype notice, the check date (7 November 2026), the scoring method and "where it falls short" are on the page.
+- **Design and access.** New layout (list and filters beside a muted basemap, details in a side panel), keyboard navigation, a phone layout with a bottom sheet, and reduced-motion support.
+
 ## How Claude is used
 
 - **Building:** Claude pulled the notices from the state open-data portal, queried the public map services for each of the 235 sites, wrote the scoring, and built the data files and page. Three teammates with no coding experience each worked through their own Claude.
@@ -81,6 +92,7 @@ Every number we made up is labelled ASSUMPTION here and in the tool.
 | Zoning, housing-element, flood, fire and transit checks | Real queries to public map services, run once on 2026-11-07 |
 | Scores and weights | Working, but the weights are assumptions |
 | Map and table page | Working |
+| Adjustable weights, shortlist and CSV export | Working (shortlist stored in the viewer's browser only) |
 | Live government lookups when the page opens | Not built; results are saved in the data file |
 | Current ownership or availability | Not checked. Not available in the data |
 | Newport Beach lot dataset (`Newport_Beach_lots_master.xlsx`, 29,355 lots with general plan, zoning, lot size and census-block data; no owner names) | Real public data added by a teammate to widen our scope. Not yet scored or shown in the app |

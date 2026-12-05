@@ -4,270 +4,491 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OC Surplus Land Screener</title>
+<meta name="description" content="Screen 235 Orange County surplus-land notices as affordable-housing site candidates, with zoning, flood, fire and transit checks and a source for each.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-  :root { --bg:#f6f7f9; --ink:#14181f; --muted:#5a6472; --card:#fff; --line:#d9dee5; --accent:#0b5cad; --hi:#1a7f4b; --mid:#c77d00; --lo:#a33a3a; }
+  /* Palette: materials from an interior sample board */
+  :root {
+    --limewash: #f3f2ee;   /* page */
+    --plaster:  #fbfaf8;   /* surfaces */
+    --stone:    #dedad2;   /* rules, inactive */
+    --pebble:   #8c8a84;   /* secondary text */
+    --graphite: #26282a;   /* ink */
+    --olive:    #4c5a3f;   /* strong candidates, primary action */
+    --brass:    #a98a4b;   /* moderate candidates, highlights */
+    --ash:      #a9a59c;   /* weak candidates */
+    --linen:    #ebe5d6;   /* selected row */
+    --radius-l: 14px;
+    --radius-s: 6px;
+    --display: "Bodoni Moda", "Didot", Georgia, serif;
+    --text: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:14px 20px 6px; }
-  h1 { margin:0; font-size:26px; }
-  .sub { color:var(--muted); margin:2px 0 0; }
-  .banner { margin:8px 20px; padding:9px 12px; border-radius:6px; font-size:14.5px; }
-  .b-warn { background:#fff4d6; border:1px solid #e6c766; }
-  .b-info { background:#e8f1fb; border:1px solid #a9c8ea; }
-  .b-err  { background:#fde3e3; border:1px solid #e19a9a; font-weight:600; }
-  .hidden { display:none; }
-  .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:6px 20px; }
-  .controls label { font-size:14px; color:var(--muted); }
-  select, input[type=search] { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:5px; }
-  .count { margin-left:auto; font-weight:600; }
-  main { display:grid; grid-template-columns: 1.1fr 1fr; gap:14px; padding:6px 20px 20px; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-  #map { height:560px; border:1px solid var(--line); border-radius:8px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:12px; }
-  .panel h2 { margin:0 0 4px; font-size:19px; }
-  .legend { font-size:13px; color:var(--muted); margin-top:6px; }
-  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin:0 4px 0 10px; vertical-align:-1px; }
-  .tablewrap { max-height:620px; overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--card); }
-  table { border-collapse:collapse; width:100%; font-size:14px; }
-  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
-  th { position:sticky; top:0; background:#eef1f5; cursor:pointer; user-select:none; }
-  th.sorted::after { content:" \25BE"; }
-  th.sorted.asc::after { content:" \25B4"; }
-  tr.row { cursor:pointer; }
-  tr.row:hover { background:#f0f6fd; }
-  tr.sel { background:#fff0b8 !important; }
-  .score { font-weight:700; }
-  .parts { display:grid; grid-template-columns: repeat(3,1fr); gap:6px; margin:8px 0; }
-  .part { background:#f1f4f8; border-radius:6px; padding:6px 8px; font-size:14px; }
-  .part b { display:block; font-size:18px; }
-  dl { margin:6px 0; display:grid; grid-template-columns: 150px 1fr; gap:3px 10px; font-size:14.5px; }
-  dt { color:var(--muted); }
-  dd { margin:0; }
-  a { color:var(--accent); }
-  .small { font-size:12.5px; color:var(--muted); }
-  footer { padding:6px 20px 24px; font-size:13px; color:var(--muted); }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--limewash); color: var(--graphite); font: 15px/1.5 var(--text); font-variant-numeric: tabular-nums; }
+  a { color: var(--olive); text-underline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  button, input, select { font: inherit; color: inherit; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* Header */
+  .top { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 32px; padding: 26px 32px 18px; }
+  .brand h1 { font: 500 clamp(28px, 3.4vw, 42px)/1.05 var(--display); letter-spacing: -0.01em; margin: 0; }
+  .brand p { margin: 6px 0 0; color: var(--pebble); max-width: 62ch; }
+  .tally { margin-left: auto; display: flex; gap: 28px; }
+  .tally div { text-align: right; }
+  .tally b { display: block; font: 500 30px/1 var(--display); }
+  .tally span { color: var(--pebble); font-size: 13px; }
+
+  .notice { margin: 0 32px 16px; padding: 10px 14px; border-left: 3px solid var(--brass); background: var(--plaster); border-radius: 0 var(--radius-s) var(--radius-s) 0; font-size: 14px; }
+  .notice.err { border-left-color: #9b4a3c; font-weight: 600; }
+  .hidden { display: none !important; }
+
+  /* Layout: list and controls on the left, room plan (map) on the right */
+  .room { display: grid; grid-template-columns: minmax(360px, 440px) 1fr; gap: 20px; padding: 0 32px 28px; height: min(860px, calc(100vh - 40px)); min-height: 600px; }
+  .rail { display: flex; flex-direction: column; min-height: 0; background: var(--plaster); border-radius: var(--radius-l); border: 1px solid var(--stone); }
+  .stage { position: relative; min-height: 0; border-radius: var(--radius-l); overflow: hidden; border: 1px solid var(--stone); }
+  #map { position: absolute; inset: 0; background: #e9e7e1; }
+
+  /* Controls */
+  .controls { padding: 16px 18px 10px; border-bottom: 1px solid var(--stone); display: grid; gap: 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .field { flex: 1 1 140px; }
+  .field input[type=search], .field select { width: 100%; padding: 8px 10px; background: var(--limewash); border: 1px solid var(--stone); border-radius: var(--radius-s); }
+  .seg { display: inline-flex; background: var(--limewash); border: 1px solid var(--stone); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 5px 12px; border-radius: 999px; cursor: pointer; font-size: 13.5px; color: var(--pebble); }
+  .seg button[aria-pressed=true] { background: var(--graphite); color: var(--plaster); }
+  .min { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--pebble); }
+  input[type=range] { accent-color: var(--olive); }
+  .ghost { border: 1px solid var(--stone); background: var(--plaster); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13.5px; }
+  .ghost:hover { border-color: var(--graphite); }
+
+  details.prio { border-top: 1px dashed var(--stone); padding-top: 8px; }
+  details.prio summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; display: flex; justify-content: space-between; }
+  details.prio summary::after { content: "Adjust"; color: var(--olive); font-weight: 500; }
+  details.prio[open] summary::after { content: "Close"; }
+  .weights { display: grid; grid-template-columns: 96px 1fr 30px; gap: 4px 10px; align-items: center; margin-top: 10px; font-size: 13.5px; }
+  .weights output { text-align: right; font-weight: 600; }
+  .weights i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; vertical-align: 0; }
+  .hint { font-size: 12.5px; color: var(--pebble); margin: 6px 0 0; }
+
+  /* Site list */
+  .listhead { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; font-size: 13px; color: var(--pebble); }
+  .listhead select { border: 0; background: none; color: var(--graphite); font-weight: 600; cursor: pointer; }
+  ol.sites { list-style: none; margin: 0; padding: 0 10px 10px; overflow: auto; flex: 1; min-height: 0; }
+  .site { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 12px; padding: 12px 10px; border-radius: 10px; cursor: pointer; }
+  .site + .site { border-top: 1px solid #ece9e3; }
+  .site:hover { background: #f5f3ee; }
+  .site[aria-current=true] { background: var(--linen); }
+  .rank { font: 500 18px/1.2 var(--display); color: var(--pebble); }
+  .site h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .site .meta { grid-column: 2; color: var(--pebble); font-size: 13px; }
+  .site .score { grid-row: 1 / span 2; grid-column: 3; text-align: right; font: 500 26px/1 var(--display); }
+  .site .score small { display: block; font: 12px var(--text); color: var(--pebble); }
+  .site .swatches { grid-column: 2 / 4; margin-top: 6px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--limewash); border: 1px solid var(--stone); margin-right: 4px; }
+  .empty { padding: 30px 18px; color: var(--pebble); }
+
+  /* Signature element: score as a strip of material swatches, one chip per factor, width = points earned */
+  .swatches { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: #ece9e3; }
+  .swatches span { display: block; height: 100%; }
+  .swatches span + span { box-shadow: inset 1px 0 0 var(--plaster); }
+  .big .swatches { height: 28px; border-radius: var(--radius-s); }
+
+  /* Colors per factor, picked like finishes: plaster tones to darker woods */
+  .f-zoning { background: #4c5a3f; }
+  .f-size { background: #7b8a63; }
+  .f-existing_use { background: #a98a4b; }
+  .f-hazards { background: #c9b688; }
+  .f-transit { background: #5d6b78; }
+  .f-recency { background: #9aa3ab; }
+
+  /* Detail drawer over the map */
+  .drawer { position: absolute; top: 14px; right: 14px; bottom: 14px; width: min(420px, calc(100% - 28px)); background: var(--plaster); border-radius: var(--radius-l); box-shadow: 0 18px 50px rgba(38,40,42,.18); z-index: 500; display: flex; flex-direction: column; transform: translateX(calc(100% + 20px)); transition: transform .28s ease; }
+  .drawer.open { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+  .drawer header { padding: 18px 20px 10px; position: relative; }
+  .drawer h2 { font: 500 24px/1.15 var(--display); margin: 0 34px 4px 0; }
+  .drawer .close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--stone); background: var(--plaster); cursor: pointer; font-size: 18px; line-height: 1; }
+  .drawer .body { overflow: auto; padding: 0 20px 20px; }
+  .drawer .sub { color: var(--pebble); font-size: 13.5px; }
+  .verify { margin: 12px 0; padding: 9px 12px; background: #f4efe1; border-radius: var(--radius-s); font-size: 13.5px; }
+  .total { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; }
+  .total b { font: 500 46px/1 var(--display); }
+  .total span { color: var(--pebble); }
+  .why { font-size: 14.5px; margin: 10px 0 14px; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; font-size: 13px; margin-top: 10px; }
+  .legend div { display: flex; justify-content: space-between; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+  .drawer h4 { font: 600 13.5px var(--text); margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--stone); }
+  dl.checks { display: grid; grid-template-columns: 124px 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+  dl.checks dt { color: var(--pebble); }
+  dl.checks dd { margin: 0; }
+  .note { font-size: 12.5px; color: var(--pebble); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--stone); }
+  .primary { border: 0; background: var(--olive); color: var(--plaster); border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
+  .primary[aria-pressed=true] { background: var(--graphite); }
+
+  .maplegend { position: absolute; left: 14px; bottom: 14px; z-index: 400; background: rgba(251,250,248,.92); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; display: flex; gap: 14px; }
+  .maplegend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+
+  .leaflet-container { font-family: var(--text); }
+  .leaflet-popup-content-wrapper { border-radius: 10px; }
+
+  /* Method section */
+  .method { padding: 8px 32px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px; color: #45474a; font-size: 14px; }
+  .method h2 { font: 500 22px/1.2 var(--display); color: var(--graphite); margin: 0 0 8px; }
+  .method ul { padding-left: 18px; margin: 0; }
+  .method li + li { margin-top: 4px; }
+  footer { padding: 0 32px 32px; font-size: 12.5px; color: var(--pebble); }
+
+  @media (max-width: 900px) {
+    .top { padding: 20px 16px 12px; }
+    .tally { margin-left: 0; }
+    .notice { margin: 0 16px 12px; }
+    .room { grid-template-columns: 1fr; height: auto; padding: 0 16px 20px; }
+    .stage { height: 62vh; order: -1; }
+    .rail { max-height: 80vh; }
+    .drawer { position: fixed; top: auto; height: 80vh; left: 8px; right: 8px; bottom: 8px; width: auto; z-index: 1000; transform: translateY(calc(100% + 20px)); }
+    .method, footer { padding-left: 16px; padding-right: 16px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>OC Surplus Land Screener</h1>
-  <p class="sub"><span id="count">Loading...</span> &middot; Lane 1 "Find it": where can the next affordable home go?</p>
+
+<header class="top">
+  <div class="brand">
+    <h1>OC Surplus Land Screener</h1>
+    <p>Public land that Orange County agencies have offered as surplus, ranked as candidate sites for affordable homes. Every check links to its source.</p>
+  </div>
+  <div class="tally" aria-live="polite">
+    <div><b id="tShown">–</b><span>sites shown</span></div>
+    <div><b id="tSaved">0</b><span>on your shortlist</span></div>
+  </div>
 </header>
 
-<div class="banner b-err hidden" id="sampleBanner">SAMPLE DATA - real data failed to load. These rows are made up.</div>
-<div class="banner b-warn">Candidates only. Every site is a historical notice - verify current status and ownership. This tool does not say any site is legally eligible.</div>
-<div class="banner b-info">All scoring weights are our assumptions (zoning 25, size 20, existing use 15, hazards 15, transit 15, recency 10). This is a screening aid, not a legal eligibility determination.</div>
+<p class="notice err hidden" id="sampleBanner">The real data did not load, so this is a single made-up sample row. Refresh the page, or run it from a local server as the README describes.</p>
+<p class="notice">Prototype. Every site is a historical notice (the notice window has closed), so verify current ownership and status before acting. Scores are a screening aid built on our own weights, not a legal, financial or eligibility determination.</p>
 
-<div class="controls">
-  <label>City <select id="fCity"><option value="">All cities</option></select></label>
-  <label>Minimum score <input type="range" id="fMin" min="0" max="100" value="0"> <b id="fMinVal">0</b></label>
-  <label>Search <input type="search" id="fText" placeholder="address, APN, use..."></label>
-  <button id="csvBtn" type="button" style="font:inherit;padding:5px 10px;border:1px solid var(--line);border-radius:5px;background:#fff;cursor:pointer">Download shortlist (CSV)</button>
-  <span class="count" id="shown"></span>
+<div class="room">
+  <aside class="rail" aria-label="Site list and filters">
+    <div class="controls">
+      <div class="row">
+        <div class="field"><label class="sr" for="fText">Search</label><input type="search" id="fText" placeholder="Search address, APN or use"></div>
+        <div class="field" style="flex:0 1 150px"><label class="sr" for="fCity">City</label><select id="fCity"><option value="">All cities</option></select></div>
+      </div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="Which sites to show">
+          <button type="button" id="vAll" aria-pressed="true">All sites</button>
+          <button type="button" id="vSaved" aria-pressed="false">Shortlist</button>
+        </div>
+        <label class="min" for="fMin">Score at least <input type="range" id="fMin" min="0" max="100" value="0" style="width:90px"> <b id="fMinVal">0</b></label>
+      </div>
+      <details class="prio" id="prio">
+        <summary>Your priorities</summary>
+        <div class="weights" id="weights"></div>
+        <p class="hint">Weights are relative. The defaults (25, 20, 15, 15, 15, 10) are our ASSUMPTION, not a rule. Moving a slider re-ranks every site; each factor's earned share stays the same.</p>
+        <div class="row" style="margin-top:8px"><button type="button" class="ghost" id="wReset">Reset to defaults</button></div>
+      </details>
+    </div>
+    <div class="listhead">
+      <span id="listCount"></span>
+      <span>
+        <button type="button" class="ghost" id="csvBtn">Download CSV</button>
+      </span>
+    </div>
+    <ol class="sites" id="list" aria-label="Ranked candidate sites"></ol>
+  </aside>
+
+  <section class="stage" aria-label="Map">
+    <div id="map" role="application" aria-label="Map of candidate sites"></div>
+    <div class="maplegend" aria-hidden="true">
+      <span><i style="background:var(--olive)"></i>70 and up</span>
+      <span><i style="background:var(--brass)"></i>50 to 69</span>
+      <span><i style="background:var(--ash)"></i>under 50</span>
+    </div>
+    <article class="drawer" id="drawer" aria-label="Site details" tabindex="-1"></article>
+  </section>
 </div>
 
-<main>
-  <section>
-    <div id="map"></div>
-    <div class="legend">Score:
-      <span class="dot" style="background:#1a7f4b"></span>70 and up
-      <span class="dot" style="background:#c77d00"></span>50 to 69
-      <span class="dot" style="background:#a33a3a"></span>under 50</div>
-    <div class="panel" id="detail"><h2>Select a site</h2><p class="small">Click a row in the table or a pin on the map to see the score breakdown, the checks and the source links.</p></div>
-    <details class="panel"><summary><b>How scoring works (every weight is an ASSUMPTION)</b></summary><ul style="font-size:14px"><li>Zoning /25: 25 if on a SCAG housing-element site or residential zoning; 15 for commercial, office, retail, hotel or Specific Plan (ASSUMPTION: a specific plan may or may not allow housing); 5 for public, industrial or open space; 0 if unknown.</li><li>Size /20: full marks at 2 acres or more, scaled below that; 0 if acreage is unknown.</li><li>Existing use /15: vacant 15, parking 12, gas station 8, nothing listed 5, golf, open space or trail 2, anything else 3.</li><li>Hazards /15: start at 15, minus 8 in a FEMA special flood hazard area, minus 7, 5 or 2 for CAL FIRE Very High, High or Moderate. A hazard that could not be checked is listed as missing, never treated as safe.</li><li>Transit /15: 15 if inside a Caltrans high-quality transit area.</li><li>Recency /10: 10 for a 2026 notice, minus 2 for each year older, never below 0.</li></ul><p class="small">These are our own weights, not a legal rule. This is a screening aid, not an eligibility determination.</p></details>
-  </section>
-  <section>
-    <div class="tablewrap">
-      <table>
-        <thead><tr id="thead"></tr></thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-  </section>
-</main>
+<section class="method" aria-label="How scoring works">
+  <div>
+    <h2>How a score is built</h2>
+    <ul>
+      <li><b>Zoning</b> (25): 25 on a SCAG housing-element site or residential zoning; 15 for commercial, office, retail, hotel or Specific Plan (ASSUMPTION: a specific plan may or may not allow homes); 5 for public, industrial or open space; 0 if unknown.</li>
+      <li><b>Size</b> (20): full marks at 2 acres or more, scaled below; 0 if acreage is unknown.</li>
+      <li><b>Existing use</b> (15): vacant 15, parking 12, gas station 8, nothing listed 5, golf, open space or trail 2, anything else 3.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>&nbsp;</h2>
+    <ul>
+      <li><b>Hazards</b> (15): starts at 15; minus 8 in a FEMA special flood hazard area; minus 7, 5 or 2 for CAL FIRE Very High, High or Moderate. A hazard that could not be checked is listed as missing, never treated as safe.</li>
+      <li><b>Transit</b> (15): 15 if inside a Caltrans high-quality transit area.</li>
+      <li><b>Recency</b> (10): 10 for a 2026 notice, minus 2 for each year older.</li>
+    </ul>
+    <p class="note">Every weight and point value above is an ASSUMPTION made by our team. Change the weights with "Your priorities".</p>
+  </div>
+  <div>
+    <h2>Where it falls short</h2>
+    <ul>
+      <li>All 235 notices are Archive status. Land may since have been sold or committed.</li>
+      <li>Notices are self-reported by cities; HCD does not verify them.</li>
+      <li>Zoning is SCAG's regional category, not the city's legal zoning.</li>
+      <li>The fire layer is an older vintage. Slope, contamination and utilities are not checked.</li>
+      <li>Ownership and availability today are unknown.</li>
+    </ul>
+  </div>
+</section>
 
-<footer>Data: HCD Surplus Land Act notices (data.ca.gov), SCAG zoning and housing-element sites, FEMA National Flood Hazard Layer, CAL FIRE hazard severity zones (older vintage), Caltrans high-quality transit areas. All Orange County notices in this dataset are Archive status (the notice window closed). Checks were run once on 2026-11-07 and saved to data/scored_sites.json.</footer>
+<footer>Data: HCD Surplus Land Act notices (data.ca.gov), SCAG zoning and housing-element sites, FEMA National Flood Hazard Layer, CAL FIRE hazard severity zones, Caltrans high-quality transit areas. Checks run once on 7 November 2026 and saved in data/scored_sites.json. Built at the Claude Impact Lab: UCI × SoCal Affordable Housing. Not legal, financial or lending advice.</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function () {
+  "use strict";
   var RAW = "https://raw.githubusercontent.com/legendofnath/oc-surplus-screener/main/data/scored_sites.json";
-  var SAMPLE = [
-    { id:"SAMPLE-1", apn:"000-000-01", address:"100 Example Ave (sample)", city:"Santa Ana", lat:33.7455, lon:-117.8677, acres:2, existing_use:"Vacant", notice_issued:"2026-01-01",
-      notice_label:"Historical notice - verify current status and ownership",
-      checks:{zoning_scag:"sample",housing_element_site:null,flood_zone:null,fire_zone:null,in_hqta:null},
-      score:{total:50,zoning:10,size:20,existing_use:15,hazards:0,transit:0,recency:5}, data_gaps:[], sources:{} }
+  var CHECKED = "7 November 2026";
+  var FACTORS = [
+    { k: "zoning", label: "Zoning", max: 25 },
+    { k: "size", label: "Size", max: 20 },
+    { k: "existing_use", label: "Existing use", max: 15 },
+    { k: "hazards", label: "Hazards", max: 15 },
+    { k: "transit", label: "Transit", max: 15 },
+    { k: "recency", label: "Recency", max: 10 }
   ];
-  var data = [], view = [], markers = {}, selectedId = null, addrCount = {};
-  function addrKey(o) { return o.address && o.address.trim() ? o.address.trim().toLowerCase() : ""; }
-  var sortKey = "total", sortAsc = false;
+  var SAMPLE = [{ id: "SAMPLE-1", apn: "000-000-01", address: "100 Example Ave (made-up sample)", city: "Santa Ana", lat: 33.7455, lon: -117.8677, acres: 2, existing_use: "Vacant", notice_issued: "2026-01-01",
+    checks: { zoning_scag: "sample", housing_element_site: null, flood_zone: null, fire_zone: null, in_hqta: null },
+    score: { total: 50, zoning: 10, size: 20, existing_use: 15, hazards: 0, transit: 0, recency: 5 }, data_gaps: ["all checks"], sources: {} }];
 
-  var map = L.map("map").setView([33.72, -117.88], 10);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
-  var layer = L.layerGroup().addTo(map);
+  var data = [], view = [], markers = {}, selected = null, addrCount = {};
+  var weights = {}, saved = {}, mode = "all", sortBy = "score";
+
+  // Storage is a per-viewer convenience only; the page works without it.
+  function load(key, fallback) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
+  function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
 
   function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
-  function linkOf(s) { // text before first space is the link; the rest is plain note
-    if (!s) return { url:"", note:"" };
-    var i = s.indexOf(" ");
-    return i < 0 ? { url:safeUrl(s), note:"" } : { url:safeUrl(s.slice(0, i)), note:s.slice(i + 1).replace(/^\(|\)$/g, "") };
+  function linkOf(s) { if (!s) return { url: "", note: "" }; var i = s.indexOf(" "); return i < 0 ? { url: safeUrl(s), note: "" } : { url: safeUrl(s.slice(0, i)), note: s.slice(i + 1).replace(/^\(|\)$/g, "") }; }
+  function name(o) { return o.address && o.address.trim() ? o.address.trim() : "APN " + (o.apn || o.id); }
+  function addrKey(o) { return o.address && o.address.trim() ? o.address.trim().toLowerCase() : ""; }
+  function color(t) { return t >= 70 ? "#4c5a3f" : (t >= 50 ? "#a98a4b" : "#a9a59c"); }
+  function round1(n) { return Math.round(n * 10) / 10; }
+
+  function defaults() { var w = {}; FACTORS.forEach(function (f) { w[f.k] = f.max; }); return w; }
+  function isDefault() { return FACTORS.every(function (f) { return weights[f.k] === f.max; }); }
+  // Each factor keeps its earned share (points / max); the user's weights decide how much each share counts.
+  function parts(o) {
+    var s = o.score || {}, sum = 0, out = {};
+    FACTORS.forEach(function (f) { sum += weights[f.k]; });
+    FACTORS.forEach(function (f) { var frac = Math.max(0, Math.min(1, (s[f.k] || 0) / f.max)); out[f.k] = sum ? frac * weights[f.k] / sum * 100 : 0; });
+    return out;
   }
-  function name(o) { return o.address && o.address.trim() ? o.address : "APN " + (o.apn || o.id); }
-  function year(o) { return o.notice_issued ? String(o.notice_issued).slice(0, 4) : ""; }
-  function zone(o) { return o.checks && o.checks.zoning_scag ? o.checks.zoning_scag : null; }
-  function color(t) { return t >= 70 ? "#1a7f4b" : (t >= 50 ? "#c77d00" : "#a33a3a"); }
-  function tri(v, yes, no) { return v === true ? yes : (v === false ? no : "unknown"); }
+  function total(o) { if (isDefault() && o.score) return o.score.total; var p = parts(o), t = 0; for (var k in p) t += p[k]; return round1(t); }
 
-  var COLS = [
-    { k:"rank", t:"#", get:function (o, i) { return i + 1; }, sort:false },
-    { k:"total", t:"Score", get:function (o) { return o.score ? o.score.total : null; } },
-    { k:"city", t:"City", get:function (o) { return o.city || ""; } },
-    { k:"name", t:"Address / APN", get:function (o) { var n = addrCount[addrKey(o)] || 0; return name(o) + (n > 1 ? " (" + n + " parcels)" : ""); } },
-    { k:"acres", t:"Acres", get:function (o) { return o.acres; } },
-    { k:"use", t:"Existing use", get:function (o) { return o.existing_use || ""; } },
-    { k:"zone", t:"Zoning (SCAG)", get:function (o) { return zone(o) || ""; } },
-    { k:"year", t:"Notice", get:year }
-  ];
+  function swatches(o) {
+    var p = parts(o);
+    return '<div class="swatches" aria-hidden="true">' + FACTORS.map(function (f) {
+      return p[f.k] > 0 ? '<span class="f-' + f.k + '" style="width:' + p[f.k].toFixed(2) + '%"></span>' : "";
+    }).join("") + "</div>";
+  }
 
-  function buildHead() {
-    var tr = $("thead"); tr.innerHTML = "";
-    COLS.forEach(function (c) {
-      var th = document.createElement("th"); th.textContent = c.t;
-      if (c.k === sortKey) th.className = "sorted" + (sortAsc ? " asc" : "");
-      if (c.sort !== false) th.onclick = function () { if (sortKey === c.k) sortAsc = !sortAsc; else { sortKey = c.k; sortAsc = (c.k !== "total"); } render(); };
-      tr.appendChild(th);
+  // Plain-words reasons, built only from fields in the data.
+  function why(o) {
+    var c = o.checks || {}, s = o.score || {}, good = [], weak = [];
+    if (c.housing_element_site === true) good.push("it is on the city's housing-element site list");
+    else if (s.zoning >= 25) good.push("its regional zoning is residential");
+    else if (s.zoning === 0) weak.push("its zoning is unknown");
+    if (o.acres != null && o.acres >= 2) good.push("it is " + round1(o.acres) + " acres");
+    else if (o.acres != null && o.acres < 0.5) weak.push("it is small (" + round1(o.acres) + " acres)");
+    else if (o.acres == null) weak.push("its size is unknown");
+    if (s.existing_use >= 12) good.push("it is listed as " + String(o.existing_use || "").toLowerCase());
+    if (c.in_hqta === true) good.push("it sits inside a high-quality transit area");
+    else if (c.in_hqta === false) weak.push("it is outside a high-quality transit area");
+    if (c.flood_sfha === true) weak.push("it is in a FEMA flood hazard area");
+    if (c.fire_zone && c.fire_zone !== "none") weak.push("it is in a CAL FIRE " + c.fire_zone + " zone");
+    if (s.recency <= 2) weak.push("the notice is several years old");
+    var out = "";
+    if (good.length) out += "Scores well because " + good.join(", ") + ". ";
+    if (weak.length) out += "Held back because " + weak.join(", ") + ".";
+    return out || "No strong factors either way.";
+  }
+
+  function buildWeights() {
+    $("weights").innerHTML = FACTORS.map(function (f) {
+      return '<label for="w-' + f.k + '"><i class="f-' + f.k + '"></i>' + f.label + '</label>' +
+        '<input type="range" id="w-' + f.k + '" min="0" max="40" step="1" value="' + weights[f.k] + '">' +
+        '<output id="o-' + f.k + '" for="w-' + f.k + '">' + weights[f.k] + "</output>";
+    }).join("");
+    FACTORS.forEach(function (f) {
+      $("w-" + f.k).oninput = function () { weights[f.k] = +this.value; $("o-" + f.k).textContent = this.value; store("oc-weights", weights); render(); };
     });
   }
 
   function filtered() {
     var city = $("fCity").value, min = +$("fMin").value, q = $("fText").value.toLowerCase().trim();
     return data.filter(function (o) {
+      if (mode === "saved" && !saved[o.id]) return false;
       if (city && o.city !== city) return false;
-      if ((o.score ? o.score.total : 0) < min) return false;
-      if (q) { var hay = [o.address, o.apn, o.city, o.existing_use, zone(o), o.agency].join(" ").toLowerCase(); if (hay.indexOf(q) < 0) return false; }
+      if (total(o) < min) return false;
+      if (q) { var hay = [o.address, o.apn, o.city, o.existing_use, o.checks && o.checks.zoning_scag, o.agency, o.id].join(" ").toLowerCase(); if (hay.indexOf(q) < 0) return false; }
       return true;
     });
   }
 
   function sorted(list) {
-    var col = COLS.filter(function (c) { return c.k === sortKey; })[0] || COLS[1];
-    var out = list.slice().sort(function (a, b) {
-      var x = col.get(a, 0), y = col.get(b, 0);
-      var xn = (x === null || x === undefined || x === ""), yn = (y === null || y === undefined || y === "");
-      if (xn && yn) return 0; if (xn) return 1; if (yn) return -1;
-      var r = (typeof x === "number" && typeof y === "number") ? x - y : String(x).localeCompare(String(y));
-      return sortAsc ? r : -r;
-    });
-    return out;
+    var key = {
+      score: function (o) { return -total(o); },
+      acres: function (o) { return o.acres == null ? Infinity : -o.acres; },
+      recent: function (o) { return -(Date.parse(o.notice_issued) || 0); },
+      city: function (o) { return (o.city || "~") + name(o); }
+    }[sortBy];
+    return list.slice().sort(function (a, b) { var x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
   }
 
   function render() {
-    buildHead();
     view = sorted(filtered());
-    $("shown").textContent = "Showing " + view.length + " of " + data.length;
-    var tb = $("tbody"); tb.innerHTML = "";
-    view.forEach(function (o, i) {
-      var tr = document.createElement("tr"); tr.className = "row" + (o.id === selectedId ? " sel" : ""); tr.id = "row-" + o.id;
-      COLS.forEach(function (c) {
-        var td = document.createElement("td"), v = c.get(o, i);
-        td.textContent = (v === null || v === undefined || v === "") ? (c.k === "acres" || c.k === "zone" ? "unknown" : "") : (c.k === "acres" && typeof v === "number" ? v.toFixed(2) : v);
-        if (c.k === "total") td.className = "score";
-        tr.appendChild(td);
-      });
-      tr.onclick = function () { select(o.id, true); };
-      tb.appendChild(tr);
-    });
+    $("tShown").textContent = view.length;
+    $("tSaved").textContent = Object.keys(saved).length;
+    $("listCount").innerHTML = view.length + " of " + data.length + ' · sort <select id="sortSel" aria-label="Sort by">' +
+      [["score", "by score"], ["acres", "by size"], ["recent", "newest notice"], ["city", "by city"]].map(function (x) {
+        return '<option value="' + x[0] + '"' + (x[0] === sortBy ? " selected" : "") + ">" + x[1] + "</option>";
+      }).join("") + "</select>";
+    $("sortSel").onchange = function () { sortBy = this.value; render(); };
+
+    var ol = $("list");
+    if (!view.length) {
+      ol.innerHTML = '<li class="empty">' + (mode === "saved" ? "Your shortlist is empty. Open a site and choose Save to shortlist." : "No sites match. Clear the search or lower the minimum score.") + "</li>";
+    } else {
+      ol.innerHTML = view.map(function (o, i) {
+        var n = addrCount[addrKey(o)] || 0, t = total(o);
+        return '<li class="site" tabindex="0" data-id="' + esc(o.id) + '"' + (o.id === selected ? ' aria-current="true"' : "") + ">" +
+          '<span class="rank">' + (i + 1) + "</span>" +
+          "<h3>" + esc(name(o)) + (saved[o.id] ? ' <span class="tag">Saved</span>' : "") + "</h3>" +
+          '<span class="score">' + t + "<small>of 100</small></span>" +
+          '<span class="meta">' + esc(o.city || "City unknown") + " · " + (o.acres == null ? "size unknown" : round1(o.acres) + " ac") + " · " + esc(o.existing_use || "use not listed") +
+          (n > 1 ? " · " + n + " parcels share this address" : "") + "</span>" +
+          swatches(o) + "</li>";
+      }).join("");
+    }
+
     layer.clearLayers(); markers = {};
     view.forEach(function (o) {
       if (typeof o.lat !== "number" || typeof o.lon !== "number") return;
-      var t = o.score ? o.score.total : 0;
-      var m = L.circleMarker([o.lat, o.lon], { radius:7, color:"#fff", weight:1.5, fillColor:color(t), fillOpacity:0.9 });
-      m.bindPopup("<b>" + esc(name(o)) + "</b><br>" + esc(o.city || "") + "<br>Score " + t);
-      m.on("click", function () { select(o.id, false, true); });
+      var t = total(o);
+      var m = L.circleMarker([o.lat, o.lon], { radius: saved[o.id] ? 8 : 6, color: saved[o.id] ? "#26282a" : "#fbfaf8", weight: saved[o.id] ? 2.5 : 1.5, fillColor: color(t), fillOpacity: 0.92 });
+      m.bindTooltip(esc(name(o)) + " · " + t, { direction: "top", offset: [0, -6] });
+      m.on("click", function () { select(o.id, false); });
       m.addTo(layer); markers[o.id] = m;
     });
   }
 
-  function row(label, html) { return "<dt>" + label + "</dt><dd>" + html + "</dd>"; }
   function src(o, key) {
     var s = linkOf(o.sources && o.sources[key]);
-    return (s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener">Source</a>' : ' <span class="small">(no source)</span>') + (s.note ? ' <span class="small">' + esc(s.note) + '</span>' : "");
+    return (s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener">source</a>' : ' <span class="note">(no source)</span>') + (s.note ? '<div class="note">' + esc(s.note) + "</div>" : "");
   }
+  function tri(v, yes, no) { return v === true ? yes : (v === false ? no : "unknown"); }
 
   function detail(o) {
-    var s = o.score || {}, c = o.checks || {}, gaps = o.data_gaps || [];
-    var sfha = c.flood_sfha === true ? " (special flood hazard area)" : (c.flood_sfha === false ? " (not in a special flood hazard area)" : "");
-    var h = "<h2>" + esc(name(o)) + "</h2><div class='small'>" + esc(o.city || "city unknown") + " &middot; " + esc(o.agency || "") + " &middot; " + esc(o.id) + "</div>";
-    h += "<p><b>" + esc(o.notice_label || "Historical notice - verify current status and ownership") + "</b></p>";
-    h += "<div class='parts'>" +
-      "<div class='part'>Total<b>" + esc(s.total) + " / 100</b></div>" +
-      "<div class='part'>Zoning<b>" + esc(s.zoning) + " / 25</b></div>" +
-      "<div class='part'>Size<b>" + esc(s.size) + " / 20</b></div>" +
-      "<div class='part'>Existing use<b>" + esc(s.existing_use) + " / 15</b></div>" +
-      "<div class='part'>Hazards<b>" + esc(s.hazards) + " / 15</b></div>" +
-      "<div class='part'>Transit<b>" + esc(s.transit) + " / 15</b></div>" +
-      "<div class='part'>Recency<b>" + esc(s.recency) + " / 10</b></div></div>";
-    h += "<dl>" +
-      row("Parcel", esc(o.apn || "unknown") + ", " + (o.acres == null ? "acres unknown" : esc(o.acres) + " acres")) +
-      row("Existing use", esc(o.existing_use || "unknown")) +
-      row("City's zoning note", esc(o.zoning_listed || "not listed")) +
-      row("SCAG zoning", esc(zone(o) || "unknown") + (c.zoning_city ? " (city code " + esc(c.zoning_city) + ")" : "") + src(o, "zoning_scag")) +
-      row("Housing-element site", tri(c.housing_element_site, "Yes", "No") + src(o, "housing_element_site")) +
-      row("Flood zone", esc(c.flood_zone == null ? "unknown" : c.flood_zone) + sfha + src(o, "flood_zone")) +
-      row("Fire severity", esc(c.fire_zone == null ? "unknown" : c.fire_zone) + src(o, "fire_zone")) +
-      row("High-quality transit", tri(c.in_hqta, "Inside a transit area", "Not in a transit area") + src(o, "in_hqta") + (o.transit_note ? "<div class='small'>" + esc(o.transit_note) + "</div>" : "")) +
-      (addrCount[addrKey(o)] > 1 ? row("Same address", esc(addrCount[addrKey(o)]) + " parcels in this dataset share this address. They may be one larger site, so count them once.") : "") +
-      row("Notice issued", esc(o.notice_issued || "unknown") + (o.source_url && safeUrl(o.source_url) ? ' <a href="' + esc(o.source_url) + '" target="_blank" rel="noopener">Original notice</a>' : "")) +
-      row("Not checked / missing", gaps.length ? esc(gaps.join(", ")) : "nothing missing") +
-      "</dl>";
-    return h;
+    var c = o.checks || {}, p = parts(o), gaps = o.data_gaps || [], n = addrCount[addrKey(o)] || 0;
+    var maps = typeof o.lat === "number" ? "https://www.google.com/maps/search/?api=1&query=" + o.lat + "," + o.lon : "";
+    var sfha = c.flood_sfha === true ? ", in a special flood hazard area" : (c.flood_sfha === false ? ", not in a special flood hazard area" : "");
+    return '<header><button class="close" type="button" aria-label="Close details" id="dClose">×</button>' +
+      "<h2>" + esc(name(o)) + "</h2>" +
+      '<div class="sub">' + esc(o.city || "City unknown") + " · APN " + esc(o.apn || "unknown") + (o.agency && o.agency !== o.city ? " · " + esc(o.agency) : "") + "</div></header>" +
+      '<div class="body">' +
+      '<div class="verify">Historical notice. Verify current status and ownership with ' + esc(o.agency || "the agency") + " before acting.</div>" +
+      '<div class="total"><b>' + total(o) + "</b><span>of 100" + (isDefault() ? "" : ", with your priorities") + "</span></div>" +
+      '<div class="big">' + swatches(o) + "</div>" +
+      '<div class="legend">' + FACTORS.map(function (f) {
+        return "<div><span><i class=\"f-" + f.k + "\"></i>" + f.label + "</span><b>" + round1(p[f.k]) + " / " + round1(weights[f.k] / FACTORS.reduce(function (a, g) { return a + weights[g.k]; }, 0) * 100 || 0) + "</b></div>";
+      }).join("") + "</div>" +
+      '<p class="why">' + esc(why(o)) + "</p>" +
+      "<h4>The site</h4><dl class=\"checks\">" +
+      "<dt>Size</dt><dd>" + (o.acres == null ? "unknown" : esc(o.acres) + " acres") + "</dd>" +
+      "<dt>Existing use</dt><dd>" + esc(o.existing_use || "not listed") + "</dd>" +
+      "<dt>City's note</dt><dd>" + esc(o.zoning_listed || "not listed") + "</dd>" +
+      "<dt>Notice issued</dt><dd>" + esc(o.notice_issued || "unknown") + (safeUrl(o.source_url) ? ' <a href="' + esc(o.source_url) + '" target="_blank" rel="noopener">dataset</a>' : "") + "</dd>" +
+      (n > 1 ? "<dt>Same address</dt><dd>" + n + " parcels in this list share this address. They may be one larger site, so count them once.</dd>" : "") +
+      "</dl>" +
+      "<h4>Checks, run " + CHECKED + "</h4><dl class=\"checks\">" +
+      "<dt>Regional zoning</dt><dd>" + esc(c.zoning_scag || "unknown") + (c.zoning_city ? " (city code " + esc(c.zoning_city) + ")" : "") + src(o, "zoning_scag") + "</dd>" +
+      "<dt>Housing element</dt><dd>" + tri(c.housing_element_site, "On the site list", "Not on the site list") + src(o, "housing_element_site") + "</dd>" +
+      "<dt>Flood</dt><dd>" + esc(c.flood_zone == null ? "unknown" : "Zone " + c.flood_zone) + sfha + src(o, "flood_zone") + "</dd>" +
+      "<dt>Fire</dt><dd>" + esc(c.fire_zone == null ? "unknown" : (c.fire_zone === "none" ? "No severity zone" : c.fire_zone)) + src(o, "fire_zone") + "</dd>" +
+      "<dt>Transit</dt><dd>" + tri(c.in_hqta, "Inside a high-quality transit area", "Outside a high-quality transit area") + src(o, "in_hqta") + (o.transit_note ? '<div class="note">' + esc(o.transit_note) + "</div>" : "") + "</dd>" +
+      "<dt>Missing</dt><dd>" + (gaps.length ? esc(gaps.join(", ")) : "nothing") + "</dd>" +
+      "</dl></div>" +
+      '<div class="actions"><button type="button" class="primary" id="dSave" aria-pressed="' + (saved[o.id] ? "true" : "false") + '">' + (saved[o.id] ? "Saved to shortlist" : "Save to shortlist") + "</button>" +
+      (maps ? '<a class="ghost" href="' + maps + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Open in Google Maps</a>' : "") + "</div>";
   }
 
-  function select(id, zoom, scrollRow) {
-    selectedId = id;
+  function select(id, zoom) {
+    selected = id;
     var o = data.filter(function (x) { return x.id === id; })[0]; if (!o) return;
-    $("detail").innerHTML = detail(o);
-    [].forEach.call(document.querySelectorAll("tr.sel"), function (r) { r.classList.remove("sel"); });
-    var r = $("row-" + id); if (r) { r.classList.add("sel"); if (scrollRow !== false) r.scrollIntoView({ block:"nearest" }); }
-    var m = markers[id];
-    if (zoom && typeof o.lat === "number") map.setView([o.lat, o.lon], Math.max(map.getZoom(), 15));
-    if (m) m.openPopup();
+    var d = $("drawer"); d.innerHTML = detail(o); d.classList.add("open");
+    $("dClose").onclick = closeDrawer;
+    $("dSave").onclick = function () { if (saved[id]) delete saved[id]; else saved[id] = 1; store("oc-saved", saved); render(); select(id, false); };
+    [].forEach.call(document.querySelectorAll('.site[aria-current="true"]'), function (r) { r.removeAttribute("aria-current"); });
+    var r = document.querySelector('.site[data-id="' + id + '"]'); if (r) { r.setAttribute("aria-current", "true"); r.scrollIntoView({ block: "nearest" }); }
+    if (zoom && typeof o.lat === "number") map.flyTo([o.lat, o.lon], Math.max(map.getZoom(), 16), { duration: 0.6 });
   }
+  function closeDrawer() { $("drawer").classList.remove("open"); selected = null; [].forEach.call(document.querySelectorAll('.site[aria-current="true"]'), function (r) { r.removeAttribute("aria-current"); }); }
 
   function exportCsv() {
-    var head = ["rank", "id", "score", "address", "apn", "city", "acres", "existing_use", "zoning_scag", "flood_zone", "fire_zone", "in_transit_area", "notice_issued", "original_notice_url", "status_note"];
-    function cell(v) { v = (v === null || v === undefined) ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-    var lines = [head.join(",")];
-    view.forEach(function (o, i) {
+    var head = ["rank", "id", "score", "address", "apn", "city", "acres", "existing_use", "zoning_scag", "flood_zone", "fire_zone", "in_transit_area", "notice_issued", "agency", "on_shortlist", "weights_used", "status_note"];
+    var w = FACTORS.map(function (f) { return f.k + "=" + weights[f.k]; }).join(" ");
+    function cell(v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var lines = [head.join(",")].concat(view.map(function (o, i) {
       var c = o.checks || {};
-      lines.push([i + 1, o.id, o.score ? o.score.total : "", o.address, o.apn, o.city, o.acres, o.existing_use, c.zoning_scag, c.flood_zone, c.fire_zone, c.in_hqta, o.notice_issued, o.source_url, "Historical notice - verify current status and ownership"].map(cell).join(","));
-    });
-    var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type:"text/csv;charset=utf-8" });
-    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "oc-surplus-shortlist.csv";
+      return [i + 1, o.id, total(o), o.address, o.apn, o.city, o.acres, o.existing_use, c.zoning_scag, c.flood_zone, c.fire_zone, c.in_hqta, o.notice_issued, o.agency, saved[o.id] ? "yes" : "no", w, "Historical notice - verify current status and ownership"].map(cell).join(",");
+    }));
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = mode === "saved" ? "oc-surplus-shortlist.csv" : "oc-surplus-sites.csv";
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
 
+  var map = L.map("map", { zoomControl: false }).setView([33.72, -117.85], 10);
+  L.control.zoom({ position: "topleft" }).addTo(map);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    maxZoom: 19, subdomains: "abcd",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
+  var layer = L.layerGroup().addTo(map);
+
   function init(rows, isSample) {
     data = rows;
+    $("sampleBanner").classList.toggle("hidden", !isSample);
     addrCount = {}; data.forEach(function (o) { var k = addrKey(o); if (k) addrCount[k] = (addrCount[k] || 0) + 1; });
-    $("sampleBanner").className = isSample ? "banner b-err" : "banner b-err hidden";
-    $("count").textContent = data.length + " candidate sites";
-    var cities = {}; data.forEach(function (o) { if (o.city) cities[o.city] = 1; });
-    Object.keys(cities).sort().forEach(function (c) { var op = document.createElement("option"); op.value = c; op.textContent = c; $("fCity").appendChild(op); });
-    ["fCity", "fText"].forEach(function (id) { $(id).oninput = render; });
-    $("fMin").oninput = function () { $("fMinVal").textContent = $("fMin").value; render(); };
+    var ids = {}; data.forEach(function (o) { ids[o.id] = 1; });
+    saved = load("oc-saved", {}); Object.keys(saved).forEach(function (k) { if (!ids[k]) delete saved[k]; });
+    var w = load("oc-weights", null); weights = defaults();
+    if (w) FACTORS.forEach(function (f) { if (typeof w[f.k] === "number") weights[f.k] = Math.max(0, Math.min(40, w[f.k])); });
+    buildWeights();
+    var cities = {}; data.forEach(function (o) { if (o.city) cities[o.city] = (cities[o.city] || 0) + 1; });
+    Object.keys(cities).sort().forEach(function (c) { var op = document.createElement("option"); op.value = c; op.textContent = c + " (" + cities[c] + ")"; $("fCity").appendChild(op); });
+    $("fText").oninput = render; $("fCity").onchange = render;
+    $("fMin").oninput = function () { $("fMinVal").textContent = this.value; render(); };
+    $("wReset").onclick = function () { weights = defaults(); store("oc-weights", weights); buildWeights(); render(); };
+    $("vAll").onclick = function () { mode = "all"; this.setAttribute("aria-pressed", "true"); $("vSaved").setAttribute("aria-pressed", "false"); render(); };
+    $("vSaved").onclick = function () { mode = "saved"; this.setAttribute("aria-pressed", "true"); $("vAll").setAttribute("aria-pressed", "false"); render(); };
     $("csvBtn").onclick = exportCsv;
+    $("list").onclick = function (e) { var li = e.target.closest(".site"); if (li) select(li.dataset.id, true); };
+    $("list").onkeydown = function (e) { var li = e.target.closest(".site"); if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(li.dataset.id, true); } };
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
     render();
     var pts = data.filter(function (o) { return typeof o.lat === "number" && typeof o.lon === "number"; }).map(function (o) { return [o.lat, o.lon]; });
-    if (pts.length > 1) map.fitBounds(pts, { padding:[20, 20] });
+    if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30] });
   }
 
-  function load(url) { return fetch(url, { cache:"no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
-  load(RAW).catch(function () { return load("data/scored_sites.json"); })
+  function get(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  get("data/scored_sites.json").catch(function () { return get(RAW); })
     .then(function (rows) { if (!Array.isArray(rows) || !rows.length) throw new Error("empty"); init(rows, false); })
     .catch(function () { init(SAMPLE, true); });
 })();
