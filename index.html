@@ -198,6 +198,7 @@
           <button type="button" id="vSaved" aria-pressed="false">Shortlist</button>
         </div>
         <label class="check"><input type="checkbox" id="fVac"> Vacant in 2024</label>
+        <label class="check"><input type="checkbox" id="fCommit"> Hide sites committed elsewhere</label>
         <label class="min" for="fMin">Score at least <input type="range" id="fMin" min="0" max="100" value="0" style="width:90px"> <b id="fMinVal">0</b></label>
       </div>
       <details class="prio" id="prio">
@@ -252,7 +253,7 @@
   <div>
     <h2>Where it falls short</h2>
     <ul>
-      <li>All 235 notices are Archive status. Land may since have been sold or committed.</li>
+      <li>All 235 notices are Archive status. Land may since have been sold or committed. The top-ranked sites were hand-checked against current city notices, CEQA filings and news on 17 December 2026; the rest were not.</li>
       <li>Notices are self-reported by cities; HCD does not verify them.</li>
       <li>Zoning is SCAG's regional category, not the city's legal zoning.</li>
       <li>The fire layer is an older vintage. Slope, contamination and utilities are not checked.</li>
@@ -283,7 +284,7 @@
     checks: { zoning_scag: "sample", housing_element_site: null, flood_zone: null, fire_zone: null, in_hqta: null },
     score: { total: 50, zoning: 10, size: 20, existing_use: 15, hazards: 0, transit: 0, recency: 5 }, data_gaps: ["all checks"], sources: {} }];
 
-  var data = [], view = [], markers = {}, selected = null, addrCount = {}, outline = null, parcelInfo = null;
+  var data = [], view = [], markers = {}, selected = null, addrCount = {}, outline = null, parcelInfo = null, verifiedInfo = null;
   // SCAG land use codes (SCAG land use classification table)
   var LU = { "1100":"Residential","1110":"Single-family homes","1111":"Single-family homes, high density","1112":"Single-family homes, medium density","1113":"Single-family homes, low density",
     "1120":"Multi-family housing","1121":"Mixed multi-family housing","1122":"Duplexes, triplexes and townhouses","1123":"Low-rise apartments and condos","1124":"Medium-rise apartments and condos","1125":"High-rise apartments and condos",
@@ -369,6 +370,7 @@
     return data.filter(function (o) {
       if (mode === "saved" && !saved[o.id]) return false;
       if ($("fVac").checked && vacant24(o) !== true) return false;
+      if ($("fCommit").checked && hc(o) && hc(o).status === "committed") return false;
       if (city && o.city !== city) return false;
       if (total(o) < min) return false;
       if (q) { var hay = [o.address, o.apn, o.city, o.existing_use, o.checks && o.checks.zoning_scag, o.agency, o.id].join(" ").toLowerCase(); if (hay.indexOf(q) < 0) return false; }
@@ -425,8 +427,26 @@
     });
   }
 
+  function hc(o) { return o.verified || null; }
+  function hcLabel(st) { return (verifiedInfo && verifiedInfo.statuses && verifiedInfo.statuses[st]) || st; }
+  var HC_TONE = { confirmed: "ok", likely: "ok", committed: "warn", unconfirmed: "info" };
+  function hcFlag(o) {
+    var v = hc(o); if (!v) return "";
+    return '<span class="flag ' + (HC_TONE[v.status] || "info") + '">' + esc(hcLabel(v.status)) + "</span>";
+  }
+  function hcSection(o) {
+    var v = hc(o); if (!v) return "";
+    var src = (v.sources || []).map(function (s) {
+      var u = safeUrl(s.url);
+      return "<li>" + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(s.title) + "</a>" : esc(s.title)) + (s.date ? ", " + esc(s.date) : "") + "</li>";
+    }).join("");
+    return "<h4>Hand-check, " + esc(verifiedInfo.checked) + "</h4>" + hcFlag(o) +
+      '<p style="margin:8px 0">' + esc(v.summary) + "</p>" +
+      (src ? '<ul class="note" style="margin:0;padding-left:18px">' + src + "</ul>" : '<p class="note">No current public record found.</p>');
+  }
+
   function rowFlags(o) {
-    var v = vacant24(o), h = homes(o), out = "";
+    var v = vacant24(o), h = homes(o), out = hcFlag(o);
     if (v === true) out += '<span class="flag ok">Vacant in 2024</span>';
     else if (v === false && noticeSaysVacant(o)) out += '<span class="flag warn">Not vacant in 2024</span>';
     if (h != null) out += '<span class="flag info">Up to ' + h + " homes</span>";
@@ -495,6 +515,7 @@
         return "<div><span><i class=\"f-" + f.k + "\"></i>" + f.label + "</span><b>" + round1(p[f.k]) + " / " + round1(weights[f.k] / FACTORS.reduce(function (a, g) { return a + weights[g.k]; }, 0) * 100 || 0) + "</b></div>";
       }).join("") + "</div>" +
       '<p class="why">' + esc(why(o)) + "</p>" +
+      hcSection(o) +
       lotSection(o) +
       "<h4>The site</h4><dl class=\"checks\">" +
       "<dt>Size</dt><dd>" + (o.acres == null ? "unknown" : esc(o.acres) + " acres") + "</dd>" +
@@ -540,12 +561,12 @@
     if (outline) { map.removeLayer(outline); outline = null; } $("drawer").classList.remove("open"); selected = null; [].forEach.call(document.querySelectorAll('.site[aria-current="true"]'), function (r) { r.removeAttribute("aria-current"); }); }
 
   function exportCsv() {
-    var head = ["rank", "id", "score", "address", "apn", "city", "acres", "existing_use", "zoning_scag", "flood_zone", "fire_zone", "in_transit_area", "notice_issued", "agency", "land_use_2024", "homes_allowed_estimate", "on_shortlist", "weights_used", "status_note"];
+    var head = ["rank", "id", "score", "address", "apn", "city", "acres", "existing_use", "zoning_scag", "flood_zone", "fire_zone", "in_transit_area", "notice_issued", "agency", "land_use_2024", "homes_allowed_estimate", "on_shortlist", "weights_used", "hand_check", "status_note"];
     var w = FACTORS.map(function (f) { return f.k + "=" + weights[f.k]; }).join(" ");
     function cell(v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     var lines = [head.join(",")].concat(view.map(function (o, i) {
       var c = o.checks || {};
-      return [i + 1, o.id, total(o), o.address, o.apn, o.city, o.acres, o.existing_use, c.zoning_scag, c.flood_zone, c.fire_zone, c.in_hqta, o.notice_issued, o.agency, pc(o) ? luLabel(pc(o).lu24) : "unknown", homes(o), saved[o.id] ? "yes" : "no", w, "Historical notice - verify current status and ownership"].map(cell).join(",");
+      return [i + 1, o.id, total(o), o.address, o.apn, o.city, o.acres, o.existing_use, c.zoning_scag, c.flood_zone, c.fire_zone, c.in_hqta, o.notice_issued, o.agency, pc(o) ? luLabel(pc(o).lu24) : "unknown", homes(o), saved[o.id] ? "yes" : "no", w, hc(o) ? hcLabel(hc(o).status) + " (checked " + verifiedInfo.checked + ")" : "", "Historical notice - verify current status and ownership"].map(cell).join(",");
     }));
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
@@ -588,6 +609,7 @@
     $("vSaved").onclick = function () { mode = "saved"; this.setAttribute("aria-pressed", "true"); $("vAll").setAttribute("aria-pressed", "false"); render(); };
     $("csvBtn").onclick = exportCsv;
     $("fVac").onchange = render;
+    $("fCommit").onchange = render;
     $("bMap").onclick = function () { setBase("map"); };
     $("bAir").onclick = function () { setBase("air"); };
     $("list").onclick = function (e) { var li = e.target.closest(".site"); if (li) select(li.dataset.id, true); };
@@ -601,12 +623,19 @@
   function get(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   var RAWP = RAW.replace("scored_sites.json", "parcels.json");
   var parcels = get("data/parcels.json").catch(function () { return get(RAWP); }).catch(function () { return null; });
+  var RAWV = RAW.replace("scored_sites.json", "verified.json");
+  var verified = get("data/verified.json").catch(function () { return get(RAWV); }).catch(function () { return null; });
   get("data/scored_sites.json").catch(function () { return get(RAW); })
     .then(function (rows) {
       if (!Array.isArray(rows) || !rows.length) throw new Error("empty");
-      return parcels.then(function (pj) {
+      return Promise.all([parcels, verified]).then(function (res) {
+        var pj = res[0], vj = res[1];
         parcelInfo = pj;
-        if (pj && pj.sites) rows.forEach(function (o) { o.parcel = pj.sites[o.id] || null; });
+        verifiedInfo = vj && vj.sites ? vj : null;
+        rows.forEach(function (o) {
+          if (pj && pj.sites) o.parcel = pj.sites[o.id] || null;
+          o.verified = verifiedInfo ? verifiedInfo.sites[o.id] || null : null;
+        });
         init(rows, false);
       });
     })

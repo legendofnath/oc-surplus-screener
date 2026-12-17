@@ -1,0 +1,62 @@
+{
+  "about": "Hand-checks of the top-ranked sites against current public records (city notices, CEQA filings, news). Checked by hand, not automatically. A check that found nothing does not mean the site is available. Not legal advice; confirm with the agency before acting.",
+  "checked": "2026-12-17",
+  "statuses": {
+    "confirmed": "On a current city notice",
+    "likely": "Probably still offered",
+    "unconfirmed": "Hand-checked, no current record",
+    "committed": "Committed to another use"
+  },
+  "sites": {
+    "oc-062": {
+      "status": "committed",
+      "summary": "The city bought this land back in 2022. In July 2026 the council approved an aquarium and butterfly attraction here by Buena Park Boardwalk LLC; the land sale is pending the developer's financing. No housing is planned.",
+      "sources": [
+        { "title": "OC Business Journal: Buena Park revives butterfly site", "url": "https://www.ocbj.com/oc-homepage/buena-park-revives-butterfly-site-with-85m-plus-attraction/", "date": "2026-09-21" },
+        { "title": "CEQA notice of exemption, SCH 2026070899", "url": "https://ceqanet.lci.ca.gov/2026070899", "date": "2026-07-22" }
+      ]
+    },
+    "oc-063": {
+      "status": "committed",
+      "summary": "Same land as oc-062 (7711-7733 Beach Blvd). Approved in July 2026 for an aquarium and butterfly attraction; the land sale is pending the developer's financing. No housing is planned.",
+      "sources": [
+        { "title": "OC Business Journal: Buena Park revives butterfly site", "url": "https://www.ocbj.com/oc-homepage/buena-park-revives-butterfly-site-with-85m-plus-attraction/", "date": "2026-09-21" },
+        { "title": "CEQA notice of exemption, SCH 2026070899", "url": "https://ceqanet.lci.ca.gov/2026070899", "date": "2026-07-22" }
+      ]
+    },
+    "oc-052": {
+      "status": "unconfirmed",
+      "summary": "No current city notice, sale or project found for this site. SCAG recorded it as vacant in 2024. Ask the City of Buena Park whether it is still offered.",
+      "sources": []
+    },
+    "oc-161": {
+      "status": "unconfirmed",
+      "summary": "No current record ties this APN to a project. It lies in Garden Grove's International West hotel district (PUD-104-82), where hotel projects are in plan check, and SCAG's 2024 survey records hotel and school use. ASSUMPTION: likely hotel land; ask the city.",
+      "sources": [
+        { "title": "Garden Grove development projects list, Q1 2026", "url": "https://ggcity.org/sites/default/files/q1-2026-finalver2.pdf", "date": "2026-03-31" }
+      ]
+    },
+    "oc-162": {
+      "status": "unconfirmed",
+      "summary": "Same notice as oc-161. No current record ties this APN to a project. It lies in Garden Grove's International West hotel district (PUD-104-82). ASSUMPTION: likely hotel land; ask the city.",
+      "sources": [
+        { "title": "Garden Grove development projects list, Q1 2026", "url": "https://ggcity.org/sites/default/files/q1-2026-finalver2.pdf", "date": "2026-03-31" }
+      ]
+    },
+    "oc-051": {
+      "status": "likely",
+      "summary": "Fullerton's available properties page lists a surplus site with a notice sent to HCD on 5 October 2023, close to this notice's date. ASSUMPTION: that listing (799 Rolling Hills Dr) is this APN; the match is by notice date, not by APN. SCAG recorded the lot as a local park in 2024.",
+      "sources": [
+        { "title": "City of Fullerton: available properties", "url": "https://cityoffullerton.com/government/departments/community-and-economic-development/economic-development/available-properties", "date": "2026-12-17" }
+      ]
+    },
+    "oc-003": {
+      "status": "confirmed",
+      "summary": "On the City of Orange's notice of availability dated 2 July 2026, with a 60-day window to declare interest followed by 90 days of negotiation. The old fire headquarters on the site was demolished in 2024. Ask the city whether the window is still open.",
+      "sources": [
+        { "title": "City of Orange notice of availability", "url": "https://www.cityoforange.org/home/showpublisheddocument/6853/639186085419900000", "date": "2026-07-02" },
+        { "title": "CEQA filing for the fire headquarters demolition, SCH 2024040162", "url": "https://ceqanet.lci.ca.gov/2024040162", "date": "2024-04-03" }
+      ]
+    }
+  }
+}
